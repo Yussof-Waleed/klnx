@@ -1,5 +1,5 @@
 {
-	"name": "klnx",
+	"name": "@yussofwaleed/klnx",
 	"version": "0.1.0",
 	"description": "Find class methods that nothing calls, including methods reached by a configured string dispatch.",
 	"keywords": [
