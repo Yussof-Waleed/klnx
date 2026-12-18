@@ -1,0 +1,42 @@
+{
+	"name": "klnx",
+	"version": "0.1.0",
+	"description": "Find class methods that nothing calls, including methods reached by a configured string dispatch.",
+	"keywords": [
+		"dead-code",
+		"unused",
+		"methods",
+		"typescript",
+		"cli",
+		"bun"
+	],
+	"license": "MIT",
+	"author": "Yussof Waleed <yussofwaleed@gmail.com>",
+	"type": "module",
+	"bin": {
+		"klnx": "src/cli.ts"
+	},
+	"files": [
+		"src",
+		"README.md",
+		"LICENSE"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Yussof-Waleed/klnx.git"
+	},
+	"bugs": {
+		"url": "https://github.com/Yussof-Waleed/klnx/issues"
+	},
+	"homepage": "https://github.com/Yussof-Waleed/klnx#readme",
+	"scripts": {
+		"test": "bun test",
+		"typecheck": "tsc -p tsconfig.json --noEmit"
+	},
+	"dependencies": {
+		"typescript": "^5.7.2"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.12"
+	}
+}
