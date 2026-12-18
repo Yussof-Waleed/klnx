@@ -1,7 +1,7 @@
 {
 	"name": "@yussofwaleed/klnx",
-	"version": "0.1.0",
-	"description": "Find class methods that nothing calls, including methods reached by a configured string dispatch.",
+	"version": "0.2.0",
+	"description": "Find class methods and exported functions that nothing calls, including methods reached by a configured string dispatch.",
 	"keywords": [
 		"dead-code",
 		"unused",

@@ -58,6 +58,8 @@ describe('globs', () => {
 		expect(matchGlob('src/**/{validators,services}/**/*.ts', 'src/features/orders/services/nested/Work.ts')).toBe(true)
 		expect(matchGlob('**/*.test.ts', 'src/orders/Order.test.ts')).toBe(true)
 		expect(matchGlob('**/tests/**', 'src/orders/tests/fixtures/sku.ts')).toBe(true)
+		expect(matchGlob('src/app/**/{page,layout,route}.{ts,tsx}', 'src/app/[locale]/orders/page.tsx')).toBe(true)
+		expect(matchGlob('src/app/**/{page,layout,route}.{ts,tsx}', 'src/app/[locale]/orders/Panel.tsx')).toBe(false)
 	})
 })
 
@@ -258,6 +260,7 @@ describe('scanner', () => {
 				'export function run(method: string): void {',
 				'\tvalidateBody(Demo, method)',
 				'}',
+				'run(\'used\')',
 				'',
 			].join('\n'),
 		}, (root) => {
@@ -313,6 +316,147 @@ describe('scanner', () => {
 		expect(next.source).toContain('Keep me')
 		expect(next.source).not.toContain('Drop me')
 		expect(next.source).not.toContain('drop()')
+	})
+
+	it('reports an unused export and ignores a string with the same name', () => {
+		withProject({
+			'helpers.ts': [
+				'export function live() { return 1 }',
+				'export function dead() { return 2 }',
+				'export const deadArrow = () => 3',
+				'export const deadFunction = function () { return 8 }',
+				'export default function () { return 9 }',
+				'export async function deadAsync() { return 4 }',
+				'/** @keep */',
+				'export function kept() { return 5 }',
+				'export function passed() { return 6 }',
+				'function localOnly() { return 7 }',
+				'function take(fn: () => number) { return fn() }',
+				'const label: string = \'dead\'',
+				'void label',
+				'void localOnly',
+				'take(passed)',
+				'live()',
+				'',
+			].join('\n'),
+		}, (root) => {
+			const result = scanRepo(root, createRepoProgram(root), readConfig(root), { production: false })
+			expect(result.unused.map((method) => method.method).sort()).toEqual(['dead', 'deadArrow', 'deadAsync', 'deadFunction', 'default'])
+			expect(result.unused.every((method) => method.className === '')).toBe(true)
+		})
+	})
+
+	it('keeps a function rendered as JSX', () => {
+		withProject({
+			'klnx-config.json': `{
+  "targets": ["**/*.{ts,tsx}"],
+  "dispatch": []
+}`,
+			'tsconfig.json': `{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}`,
+			'view.tsx': [
+				'export function Row() { return null }',
+				'export function dead() { return null }',
+				'export function App() { return <Row /> }',
+				'App()',
+				'',
+			].join('\n'),
+		}, (root) => {
+			const result = scanRepo(root, createRepoProgram(root), readConfig(root), { production: false })
+			expect(result.unused.map((method) => method.method)).toEqual(['dead'])
+		})
+	})
+
+	it('treats every export in an entry file as used', () => {
+		withProject({
+			'klnx-config.json': `{
+  "targets": ["**/*.ts"],
+  "entries": ["src/app/**/{page,layout}.ts"],
+  "dispatch": []
+}`,
+			'src/app/page.ts': [
+				'export function Page() { return 1 }',
+				'export function unusedInPage() { return 2 }',
+				'',
+			].join('\n'),
+			'src/app/layout.ts': [
+				'import { usedByPage } from \'../helpers\'',
+				'export function Layout() { return usedByPage() }',
+				'',
+			].join('\n'),
+			'src/helpers.ts': [
+				'export function usedByPage() { return 4 }',
+				'export function dead() { return 3 }',
+				'',
+			].join('\n'),
+		}, (root) => {
+			const result = scanRepo(root, createRepoProgram(root), readConfig(root), { production: false })
+			expect(result.unused.map((method) => method.method)).toEqual(['dead'])
+		})
+	})
+
+	it('drops a helper that is only called by an unused helper', () => {
+		withProject({
+			'chain.ts': [
+				'export function live() { return helper() }',
+				'export function helper() { return 1 }',
+				'export function dead() { return mid() }',
+				'export function mid() { return deep() }',
+				'export function deep() { return 1 }',
+				'live()',
+				'',
+			].join('\n'),
+		}, (root) => {
+			const result = scanRepo(root, createRepoProgram(root), readConfig(root), { production: false })
+			expect(result.unused.map((method) => method.method).sort()).toEqual(['dead', 'deep', 'mid'])
+		})
+	})
+
+	it('deletes an unused function, its comment, and a re-export', () => {
+		withProject({
+			'helpers.ts': [
+				'export function live() {',
+				'\treturn 1',
+				'}',
+				'',
+				'/**',
+				' * Drop me',
+				' */',
+				'export function dead() {',
+				'\treturn 2',
+				'}',
+				'',
+			].join('\n'),
+			'use.ts': [
+				'import { live } from \'./helpers\'',
+				'live()',
+				'',
+			].join('\n'),
+			'index.ts': 'export { dead, live } from \'./helpers\'\n',
+			'only.ts': 'export { dead } from \'./helpers\'\n',
+			'unused-import.ts': 'import { dead } from \'./helpers\'\n',
+		}, (root) => {
+			const fix = applyFix(root, readConfig(root), { production: false })
+			expect(fix.restored).toBe(false)
+			expect(fix.removed.map((method) => method.method)).toEqual(['dead'])
+			const helpers = readFileSync(join(root, 'helpers.ts'), 'utf8')
+			expect(helpers).toContain('live')
+			expect(helpers).not.toContain('dead')
+			expect(helpers).not.toContain('Drop me')
+			expect(readFileSync(join(root, 'index.ts'), 'utf8')).toBe('export { live } from \'./helpers\'\n')
+			expect(readFileSync(join(root, 'only.ts'), 'utf8')).toBe('')
+			expect(readFileSync(join(root, 'unused-import.ts'), 'utf8')).toBe('')
+		})
 	})
 
 	it('restores the file when the deletion introduces a type error', () => {

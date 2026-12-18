@@ -47,7 +47,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 function printHelp(): void {
-	console.log(`klnx — find class methods nothing calls
+	console.log(`klnx — find class methods and exported functions nothing calls
 
 Usage:
   klnx [options]
@@ -56,16 +56,17 @@ Options:
   -h, --help         Show this help
       --production   Ignore calls from test files
       --json         Print JSON
-      --fix          Delete proven-unused methods. Restore the files if that creates a type error
+      --fix          Delete proven-unused methods and functions. Restore the files if that creates a type error
       --strict       Exit 1 when a call is unverifiable
       --config <path> Config file (default: klnx-config.json)
 
 A method is used when the type checker sees a call, a configured dispatch passes its name as a string, or it has a @keep tag.
-A configured dispatch with a non-literal name, or any other call that passes the class plus a method name, is unverifiable. Those methods are not deleted.
+An exported function in a target file is used when something calls it, renders it as JSX, passes it as a value, or it has a @keep tag. Files matching entries are framework entry points, so every export in them is used.
+A configured dispatch with a non-literal name, or any other call that passes the class plus a method name, is unverifiable. Those methods are not deleted. A string that matches a function's name is not a use.
 
 Exit codes:
-  0  No proven-unused methods
-  1  Proven-unused methods, a restored fix, a config error, or unverifiable calls with --strict
+  0  No proven-unused methods or functions
+  1  Proven-unused methods or functions, a restored fix, a config error, or unverifiable calls with --strict
 `)
 }
 

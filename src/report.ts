@@ -5,11 +5,11 @@ import type { MethodRef, ScanResult, UnverifiableCall } from './scan'
 export function renderText(root: string, result: ScanResult, fix?: FixResult): string {
 	const lines: string[] = []
 	if (result.unused.length === 0) {
-		lines.push('No proven-unused methods.')
+		lines.push('No proven-unused methods or functions.')
 	} else {
-		lines.push(`Unused methods (${result.unused.length})`)
+		lines.push(`Unused (${result.unused.length})`)
 		for (const method of sortMethods(result.unused)) {
-			lines.push(`${location(root, method.filePath, method.line, method.column)}  ${method.className}.${method.method}`)
+			lines.push(`${location(root, method.filePath, method.line, method.column)}  ${label(method)}`)
 		}
 	}
 	if (result.unverifiable.length > 0) {
@@ -23,7 +23,7 @@ export function renderText(root: string, result: ScanResult, fix?: FixResult): s
 		lines.push('')
 		lines.push(`Removed (${fix.removed.length})`)
 		for (const method of sortMethods(fix.removed)) {
-			lines.push(`${location(root, method.filePath, method.line, method.column)}  ${method.className}.${method.method}`)
+			lines.push(`${location(root, method.filePath, method.line, method.column)}  ${label(method)}`)
 		}
 	}
 	if (fix?.restored) {
@@ -34,7 +34,7 @@ export function renderText(root: string, result: ScanResult, fix?: FixResult): s
 		}
 	}
 	lines.push('')
-	lines.push(`klnx found ${result.unused.length} unused method(s) and ${result.unverifiable.length} unverifiable call(s).`)
+	lines.push(`klnx found ${result.unused.length} unused method(s) or function(s) and ${result.unverifiable.length} unverifiable call(s).`)
 	return lines.join('\n')
 }
 
@@ -48,6 +48,10 @@ export function renderJson(root: string, result: ScanResult, fix?: FixResult): s
 		})),
 		...(fix ? { removed: sortMethods(fix.removed).map((method) => showMethod(root, method)), restored: fix.restored, problems: fix.problems } : {}),
 	}, null, 2)}\n`
+}
+
+function label(method: MethodRef): string {
+	return method.className === '' ? method.method : `${method.className}.${method.method}`
 }
 
 function showMethod(root: string, method: MethodRef): MethodRef {

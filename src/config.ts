@@ -12,6 +12,7 @@ export type DispatchRule = {
 
 export type KlnxConfig = {
 	targets: string[]
+	entries: string[]
 	dispatch: DispatchRule[]
 	tests: string[]
 }
@@ -53,9 +54,10 @@ export function parseConfig(value: unknown): KlnxConfig {
 	if (targets.length === 0) {
 		throw new Error('targets must list at least one glob')
 	}
+	const entries = record.entries === undefined ? [] : stringList(record.entries, 'entries')
 	const dispatch = record.dispatch === undefined ? [] : dispatchList(record.dispatch)
 	const tests = record.tests === undefined ? [...defaultTestGlobs] : stringList(record.tests, 'tests')
-	return { targets, dispatch, tests }
+	return { targets, entries, dispatch, tests }
 }
 
 function stringList(value: unknown, label: string): string[] {

@@ -1,6 +1,7 @@
 import * as ts from 'typescript'
 
 import type { DispatchRule, KlnxConfig } from './config'
+import { collectUnusedFunctions } from './functions'
 import { matchAnyGlob, normalizePath, pathStartsWith, relativePath } from './paths'
 import { createRepoProgram } from './program'
 
@@ -787,6 +788,8 @@ export function scanRepo(root: string, program: ts.Program, config: KlnxConfig, 
 	const unused = definitions.filter((method) =>
 		!used.has(usageKey(method.filePath, method.className, method.method))
 		&& !blocked.has(classKey(method.filePath, method.className)))
+
+	unused.push(...collectUnusedFunctions(program, checker, projectRoot, config, isTargetFile, (fileName) => options.production && isTest(fileName)))
 
 	return {
 		unused,
